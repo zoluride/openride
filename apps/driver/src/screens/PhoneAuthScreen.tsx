@@ -34,7 +34,7 @@ export function PhoneAuthScreen({ onDevBypass }: { onDevBypass: () => void }) {
     if (busyRef.current) return;
     const e164Phone = normalizeSupportedPhoneNumber(phone);
     if (!e164Phone) {
-      setError('Enter a mobile number in E.164 format, such as +2348012345678 or +61412345678.');
+      setError('Enter a mobile number in E.164 format, such as +2348012345678.');
       return;
     }
     busyRef.current = true;
@@ -112,14 +112,14 @@ export function PhoneAuthScreen({ onDevBypass }: { onDevBypass: () => void }) {
         <>
           <TextInput
             style={styles.input}
-            placeholder="+2348012345678 or +61412345678"
+            placeholder="+2348012345678"
             keyboardType="phone-pad"
             value={phone}
             onChangeText={setPhone}
             editable={!busy}
           />
           {phone.length > 0 && !normalizedPhone ? (
-            <Text style={styles.hint}>Use E.164 format: +234 followed by 10 digits or +61 followed by 9 digits.</Text>
+            <Text style={styles.hint}>Use E.164 format: +234 followed by 10 digits.</Text>
           ) : null}
           <Pressable style={[styles.button, (busy || !normalizedPhone) && styles.disabled]} onPress={() => void onSendOtp()} disabled={busy || !normalizedPhone}>
             {busy ? <Text style={styles.buttonText}>Sending code…</Text> : <Text style={styles.buttonText}>Send code</Text>}
