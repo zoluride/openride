@@ -4,10 +4,14 @@ export const RESEND_COOLDOWN_SECONDS = 30;
 
 export type PhoneAuthClient = Pick<SupabaseClient['auth'], 'signInWithOtp' | 'verifyOtp'>;
 
+/**
+ * Normalize Nigerian phone numbers to E.164 format.
+ * ZOLU is Nigeria-only at launch: +234 followed by 10 digits starting with 7, 8, or 9.
+ * Any other country code is rejected.
+ */
 export function normalizeSupportedPhoneNumber(input: string): string | null {
   const phone = input.trim().replace(/[\s().-]/g, '');
-  if (/^\+234\d{10}$/.test(phone) || /^\+61\d{9}$/.test(phone)) return phone;
-  return null;
+  return /^\+234[789]\d{9}$/.test(phone) ? phone : null;
 }
 
 export function resendSecondsRemaining(resendAt: number, now = Date.now()): number {
@@ -47,7 +51,7 @@ export function createPhoneAuthService(client: PhoneAuthClient) {
     async sendOtp(phoneInput: string): Promise<void> {
       const phone = normalizeSupportedPhoneNumber(phoneInput);
       if (!phone) {
-        throw new Error('Enter a mobile number in E.164 format, such as +2348012345678 or +61412345678.');
+        throw new Error('Enter a mobile number in E.164 format with a supported country code.');
       }
       const { error } = await client.signInWithOtp({ phone, options: { data: { role: 'driver' } } });
       if (error) throw error;

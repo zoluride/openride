@@ -20,24 +20,40 @@ function createFakeClient(overrides: Partial<Pick<PhoneAuthClient, 'signInWithOt
 describe('phone sign-in helpers', () => {
   it.each([
     ['+234 801 234 5678', '+2348012345678'],
-    ['+61 (4) 1234-5678', '+61412345678'],
+    ['+234 (901) 234-5678', '+2349012345678'],
+    ['+2347012345678', '+2347012345678'],
     ['+234801234567', null],
-    ['+1 202 555 0100', null],
+    ['+23480123456789', null],
+    ['+2346012345678', null],
     ['  ', null],
-  ])('normalizes only supported E.164 mobile numbers: %s', (input, expected) => {
+  ])('accepts only Nigerian E.164 mobile numbers: %s', (input, expected) => {
     expect(normalizeSupportedPhoneNumber(input)).toBe(expected);
   });
 
-  it('never sends an invalid or placeholder number to Auth', async () => {
+  it.each([
+    ['+61 (4) 1234-5678'],
+    ['+1 202 555 0100'],
+    ['+44 20 1234 5678'],
+    ['+27 821 234 567'],
+    ['+255 712 345 678'],
+    ['+256 701 234 567'],
+    ['+254 712 345 678'],
+    ['+233 501 234 567'],
+  ])('rejects non-Nigerian numbers at launch: %s', (input) => {
+    expect(normalizeSupportedPhoneNumber(input)).toBeNull();
+  });
+
+  it('never sends an invalid or non-Nigerian number to Auth', async () => {
     const client = createFakeClient();
     const auth = createPhoneAuthService(client);
 
-    await expect(auth.sendOtp('')).rejects.toThrow('E.164 format');
-    await expect(auth.sendOtp('+61 400 000 0000')).rejects.toThrow('E.164 format');
+    await expect(auth.sendOtp('')).rejects.toThrow('supported country code');
+    await expect(auth.sendOtp('+61 400 000 0000')).rejects.toThrow('supported country code');
+    await expect(auth.sendOtp('+1 202 555 0100')).rejects.toThrow('supported country code');
     expect(client.signInWithOtp).not.toHaveBeenCalled();
   });
 
-  it('sends the normalized phone to Supabase Auth', async () => {
+  it('sends the normalized Nigerian phone to Supabase Auth', async () => {
     const client = createFakeClient();
     await createPhoneAuthService(client).sendOtp('+234 801 234 5678');
     expect(client.signInWithOtp).toHaveBeenCalledWith({
@@ -51,14 +67,14 @@ describe('phone sign-in helpers', () => {
     const client = createFakeClient({
       verifyOtp: vi.fn().mockResolvedValue({ data: { session }, error: null }),
     });
-    await expect(createPhoneAuthService(client).verifyOtp('+61412345678', '123456')).resolves.toBe(session);
+    await expect(createPhoneAuthService(client).verifyOtp('+2348012345678', '123456')).resolves.toBe(session);
 
     const noSessionClient = createFakeClient({
       verifyOtp: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
     });
-    await expect(createPhoneAuthService(noSessionClient).verifyOtp('+61412345678', '123456')).rejects.toThrow(
-      'did not return a session',
-    );
+    await expect(
+      createPhoneAuthService(noSessionClient).verifyOtp('+2348012345678', '123456'),
+    ).rejects.toThrow('did not return a session');
   });
 
   it('maps network, rate limit, and wrong/expired code errors to useful messages', () => {
