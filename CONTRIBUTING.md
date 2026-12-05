@@ -67,6 +67,19 @@ All three must pass. CI will run them again.
 
 We follow the [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/). See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
+## Intellectual Property
+
+By submitting a pull request or contributing code to this repository, you agree that:
+
+1. Your contributions become the exclusive intellectual property of ZOLU Technologies Ltd.
+2. ZOLU Technologies Ltd. may use your contributions for any purpose, including commercial use, without restriction or royalty.
+3. You retain no ownership rights over your contributed code once merged.
+4. You warrant that your contributions are original and do not infringe any third-party rights.
+
+This IP assignment is a condition of contribution to this repository.
+
 ## Licence
 
-By contributing, you agree your contribution is licensed under [Apache-2.0](LICENSE).
+This codebase incorporates the OpenRide project (Apache-2.0). The underlying Apache-2.0 
+license remains in effect for the original OpenRide components. All ZOLU-specific modifications 
+and additions are proprietary to ZOLU Technologies Ltd. See [NOTICE](NOTICE) and [LICENSE](LICENSE).

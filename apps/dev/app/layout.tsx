@@ -1,3 +1,5 @@
+// Copyright (c) 2026 ZOLU Technologies Ltd. All rights reserved.
+
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ClientGuard } from "./client-guard";

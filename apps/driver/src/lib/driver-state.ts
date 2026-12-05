@@ -8,6 +8,7 @@ import type { DocumentFile } from './file-upload';
 import { LocationError, startLocationStreaming, stopLocationStreaming } from './location';
 import { supabase } from './supabase';
 import { retryPendingDrafts } from './offline-drafts';
+import { startBackgroundLocationUpdates, stopBackgroundLocationUpdates } from './background-location';
 
 export interface Vehicle {
   id: string;
@@ -293,6 +294,12 @@ export function useDriverState(session: Session | null): DriverState {
     async (vId: string) => {
       try {
         await api.driverGoOnline(vId);
+        // Start background location updates if available (requires dev build)
+        try {
+          await startBackgroundLocationUpdates();
+        } catch (bgErr) {
+          console.warn('Background location updates not available (expected in Expo Go):', bgErr);
+        }
         await refresh();
         setError(null);
       } catch (err) {
@@ -309,6 +316,12 @@ export function useDriverState(session: Session | null): DriverState {
 
   const goOffline = useCallback(async () => {
     try {
+      // Stop background location updates
+      try {
+        await stopBackgroundLocationUpdates();
+      } catch (bgErr) {
+        console.warn('Failed to stop background location updates:', bgErr);
+      }
       await api.driverGoOffline();
       stopLocationStreaming();
       await refresh();
