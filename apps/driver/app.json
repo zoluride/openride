@@ -37,7 +37,18 @@
       ]
     },
     "web": { "favicon": "./assets/favicon.png" },
-    "plugins": ["expo-location", "expo-secure-store"],
+    "plugins": [
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "locationAlwaysAndWhenInUsePermission": "Allow ZoluRide to access your location while the app is in use and in the background for trip tracking and driver safety."
+        }
+      ],
+      "expo-secure-store"
+    ],
     "extra": {}
   }
 }

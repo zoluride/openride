@@ -17,6 +17,7 @@ import {
   submitDriverDocuments,
   useDriverState,
 } from './src/lib/driver-state';
+import { configureNotifications, registerForPushNotifications } from './src/lib/push-notifications';
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
@@ -35,6 +36,14 @@ function SignedIn({ session }: { session: Session }) {
   const [showDocuments, setShowDocuments] = useState(false);
   const [currentLat, setCurrentLat] = useState<number>();
   const [currentLng, setCurrentLng] = useState<number>();
+
+  // Initialize push notifications on mount
+  useEffect(() => {
+    configureNotifications();
+    void registerForPushNotifications(driverId).catch((err) => {
+      console.warn('Failed to register for push notifications:', err);
+    });
+  }, [driverId]);
 
   // Get current location for SOS/incident reporting
   useEffect(() => {
