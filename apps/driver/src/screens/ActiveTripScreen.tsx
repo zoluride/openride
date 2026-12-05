@@ -2,11 +2,14 @@ import { formatKobo } from '@openride/domain';
 import { colors, spacing, typography } from '@openride/ui';
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ActiveTrip, DriverError } from '../lib/driver-state';
 import { api } from '../lib/api';
+import { distanceMetres, isWithinPickupGeofence, type LatLng } from '../lib/location';
+import { parseGeographyPoint } from '../lib/map-utils';
+import { TripMapView } from '../components/TripMapView';
 
 type Event = 'en-route' | 'arrived' | 'start' | 'complete' | 'cancel';
 
@@ -34,16 +37,77 @@ const CANCEL_REASONS = [
   'Other',
 ] as const;
 
+const PICKUP_GEOFENCE_RADIUS_M = 100; // 100 meter radius
+
 export function ActiveTripScreen({ trip, error, onEvent, onClearError, onSOS }: Props) {
   const [busy, setBusy] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [selectedReason, setSelectedReason] = useState<string | null>(null);
   const [customReason, setCustomReason] = useState('');
   const [showError, setShowError] = useState(error !== null);
+  const [driverLocation, setDriverLocation] = useState<LatLng | null>(null);
+  const [pickupLocation, setPickupLocation] = useState<LatLng | null>(null);
+  const [dropoffLocation, setDropoffLocation] = useState<LatLng | null>(null);
+  const [geofenceWarning, setGeofenceWarning] = useState<string | null>(null);
 
+  // Parse trip coordinates on mount
   useEffect(() => {
-    setShowError(error !== null);
-  }, [error]);
+    const pickup = parseGeographyPoint(trip.pickup_point);
+    const dropoff = parseGeographyPoint(trip.dropoff_point);
+    setPickupLocation(pickup);
+    setDropoffLocation(dropoff);
+  }, [trip.pickup_point, trip.dropoff_point]);
+
+  // Update driver location periodically
+  useEffect(() => {
+    let locationSubscription: Location.LocationSubscription | null = null;
+
+    async function startTracking() {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') return;
+
+      // Get initial position
+      try {
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        setDriverLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      } catch (e) {
+        console.warn('Failed to get initial position:', e);
+      }
+
+      // Watch for updates
+      locationSubscription = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.High, timeInterval: 2000, distanceInterval: 10 },
+        (pos) => {
+          setDriverLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+        },
+      );
+    }
+
+    void startTracking();
+
+    return () => {
+      locationSubscription?.remove();
+    };
+  }, []);
+
+  // Check geofence when driver location or trip changes
+  useEffect(() => {
+    if (trip.status !== 'assigned' && trip.status !== 'driver_en_route') {
+      setGeofenceWarning(null);
+      return;
+    }
+
+    if (driverLocation && pickupLocation) {
+      const isInGeofence = isWithinPickupGeofence(driverLocation, pickupLocation, PICKUP_GEOFENCE_RADIUS_M);
+      const distance = distanceMetres(driverLocation, pickupLocation);
+
+      if (!isInGeofence) {
+        setGeofenceWarning(`${Math.round(distance)}m away from pickup`);
+      } else {
+        setGeofenceWarning(null);
+      }
+    }
+  }, [driverLocation, pickupLocation, trip.status]);
 
   async function handleSOS(): Promise<void> {
     Alert.alert(
@@ -109,6 +173,19 @@ export function ActiveTripScreen({ trip, error, onEvent, onClearError, onSOS }: 
   }
 
   async function run(event: Event, reason?: string): Promise<void> {
+    // Check geofence for arrival
+    if (event === 'arrived' && pickupLocation && driverLocation) {
+      const isInGeofence = isWithinPickupGeofence(driverLocation, pickupLocation, PICKUP_GEOFENCE_RADIUS_M);
+      if (!isInGeofence) {
+        const distance = distanceMetres(driverLocation, pickupLocation);
+        Alert.alert(
+          'Too far from pickup',
+          `You are ${Math.round(distance)}m away from the pickup location. Please get closer before marking arrival.`,
+        );
+        return;
+      }
+    }
+
     setBusy(true);
     try {
       await onEvent(event, reason);
@@ -139,26 +216,47 @@ export function ActiveTripScreen({ trip, error, onEvent, onClearError, onSOS }: 
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'right', 'bottom', 'left']}>
-      <Text style={styles.status}>{STATUS_LABEL[trip.status] ?? trip.status}</Text>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <Text style={styles.status}>{STATUS_LABEL[trip.status] ?? trip.status}</Text>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>Pickup</Text>
-        <Text style={styles.value}>{trip.pickup_address}</Text>
-        <Text style={[styles.label, { marginTop: spacing.md }]}>Dropoff</Text>
-        <Text style={styles.value}>{trip.dropoff_address}</Text>
-        {fareKobo != null ? <Text style={styles.fare}>{formatKobo(fareKobo)}</Text> : null}
-      </View>
+        {geofenceWarning && (trip.status === 'assigned' || trip.status === 'driver_en_route') && (
+          <View style={styles.warningBox}>
+            <Text style={styles.warningText}>📍 {geofenceWarning}</Text>
+          </View>
+        )}
 
-      <Pressable style={styles.navButton} onPress={() => navigateTo(target)}>
-        <Text style={styles.navText}>Navigate to {inProgress ? 'destination' : 'pickup'}</Text>
-      </Pressable>
+        <TripMapView
+          driverLocation={driverLocation}
+          pickupLocation={pickupLocation}
+          dropoffLocation={dropoffLocation}
+          pickupAddress={trip.pickup_address}
+          dropoffAddress={trip.dropoff_address}
+        />
+
+        <View style={styles.card}>
+          <Text style={styles.label}>Pickup</Text>
+          <Text style={styles.value}>{trip.pickup_address}</Text>
+          <Text style={[styles.label, { marginTop: spacing.md }]}>Dropoff</Text>
+          <Text style={styles.value}>{trip.dropoff_address}</Text>
+          {fareKobo != null ? <Text style={styles.fare}>{formatKobo(fareKobo)}</Text> : null}
+        </View>
+
+        <Pressable style={styles.navButton} onPress={() => navigateTo(target)}>
+          <Text style={styles.navText}>Navigate to {inProgress ? 'destination' : 'pickup'}</Text>
+        </Pressable>
+      </ScrollView>
 
       <View style={styles.actions}>
         {trip.status === 'assigned' && (
           <PrimaryButton label="Head to pickup" busy={busy} onPress={() => run('en-route')} />
         )}
         {(trip.status === 'assigned' || trip.status === 'driver_en_route') && (
-          <PrimaryButton label="Arrived at pickup" busy={busy} onPress={() => run('arrived')} />
+          <PrimaryButton
+            label="Arrived at pickup"
+            busy={busy}
+            onPress={() => run('arrived')}
+            disabled={geofenceWarning !== null}
+          />
         )}
         {trip.status === 'arrived_at_pickup' && (
           <PrimaryButton label="Start trip" busy={busy} onPress={() => run('start')} />
@@ -226,24 +324,49 @@ export function ActiveTripScreen({ trip, error, onEvent, onClearError, onSOS }: 
   );
 }
 
-function PrimaryButton({ label, busy, onPress }: { label: string; busy: boolean; onPress: () => void }) {
+function PrimaryButton({
+  label,
+  busy,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  busy: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const isDisabled = busy || disabled;
   return (
-    <Pressable style={[styles.button, busy && styles.disabled]} onPress={onPress} disabled={busy}>
+    <Pressable style={[styles.button, isDisabled && styles.disabled]} onPress={onPress} disabled={isDisabled}>
       {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{label}</Text>}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: spacing.xl, backgroundColor: colors.surface },
+  container: { flex: 1, backgroundColor: colors.surface },
+  scrollContent: { paddingHorizontal: spacing.xl, paddingVertical: spacing.lg },
   status: { fontSize: typography.size.xl, fontWeight: '700', marginBottom: spacing.lg },
+  warningBox: {
+    backgroundColor: '#fff3cd',
+    borderLeftWidth: 4,
+    borderLeftColor: '#ff9800',
+    padding: spacing.md,
+    borderRadius: 6,
+    marginBottom: spacing.lg,
+  },
+  warningText: {
+    fontSize: typography.size.md,
+    color: '#856404',
+    fontWeight: '500',
+  },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: spacing.lg, marginBottom: spacing.lg },
   label: { fontSize: typography.size.sm, color: colors.textMuted },
   value: { fontSize: typography.size.md, fontWeight: '600' },
   fare: { fontSize: typography.size.xl, fontWeight: '700', color: colors.brand, marginTop: spacing.md },
   navButton: { borderWidth: 1, borderColor: colors.brandDark, borderRadius: 8, padding: spacing.md, alignItems: 'center', marginBottom: spacing.lg },
   navText: { color: colors.brandDark, fontWeight: '600', fontSize: typography.size.md },
-  actions: { marginTop: 'auto', gap: spacing.sm },
+  actions: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl, gap: spacing.sm },
   button: { backgroundColor: colors.brandDark, padding: spacing.lg, borderRadius: 8, alignItems: 'center' },
   disabled: { opacity: 0.6 },
   buttonText: { color: '#fff', fontWeight: '600', fontSize: typography.size.lg },

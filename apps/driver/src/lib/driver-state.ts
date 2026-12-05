@@ -46,6 +46,8 @@ export interface ActiveTrip {
   status: string;
   pickup_address: string;
   dropoff_address: string;
+  pickup_point: string | null; // PostGIS WKT: "SRID=4326;POINT(lng lat)"
+  dropoff_point: string | null; // PostGIS WKT: "SRID=4326;POINT(lng lat)"
   estimated_fare_cents: number | null;
   final_fare_cents: number | null;
 }
@@ -118,7 +120,7 @@ export function useDriverState(session: Session | null): DriverState {
           .maybeSingle(),
         supabase
           .from('trips')
-          .select('id, status, pickup_address, dropoff_address, estimated_fare_cents, final_fare_cents')
+          .select('id, status, pickup_address, dropoff_address, pickup_point, dropoff_point, estimated_fare_cents, final_fare_cents')
           .eq('driver_id', driverId)
           .in('status', ACTIVE_STATUSES)
           .order('assigned_at', { ascending: false })
