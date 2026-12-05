@@ -274,6 +274,8 @@ function DevBypassHome({ onExit }: { onExit: () => void }) {
             pickup_address: 'Victoria Island, Lagos',
             dropoff_address: 'Lekki Phase 1, Lagos',
             estimated_fare_cents: DEV_TRIP_FARE_KOBO,
+            pickup_point: null,
+            dropoff_point: null,
             final_fare_cents: null,
           });
         }}

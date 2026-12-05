@@ -7,6 +7,11 @@ import { supabase } from './supabase';
 // expo-location background task — a later upgrade.
 let sub: Location.LocationSubscription | null = null;
 
+export interface LatLng {
+  latitude: number;
+  longitude: number;
+}
+
 export class LocationError extends Error {
   constructor(
     message: string,
@@ -15,6 +20,32 @@ export class LocationError extends Error {
     super(message);
     this.name = 'LocationError';
   }
+}
+
+/**
+ * Calculate distance in metres between two coordinates using the Haversine formula.
+ * Pure function; no IO. Accurate to ~0.5% for typical trip distances.
+ */
+export function distanceMetres(from: LatLng, to: LatLng): number {
+  const earthRadiusM = 6_371_000;
+  const dLatRad = ((to.latitude - from.latitude) * Math.PI) / 180;
+  const dLngRad = ((to.longitude - from.longitude) * Math.PI) / 180;
+  const a =
+    Math.sin(dLatRad / 2) * Math.sin(dLatRad / 2) +
+    Math.cos((from.latitude * Math.PI) / 180) *
+      Math.cos((to.latitude * Math.PI) / 180) *
+      Math.sin(dLngRad / 2) *
+      Math.sin(dLngRad / 2);
+  const c = 2 * Math.asin(Math.sqrt(a));
+  return earthRadiusM * c;
+}
+
+/**
+ * Check if driver is within pickup geofence (default 100m radius).
+ * Pure function; no IO.
+ */
+export function isWithinPickupGeofence(driverLocation: LatLng, pickupLocation: LatLng, radiusMetres = 100): boolean {
+  return distanceMetres(driverLocation, pickupLocation) <= radiusMetres;
 }
 
 export async function startLocationStreaming(driverId: string): Promise<void> {
