@@ -42,14 +42,12 @@ type TabType = 'report' | 'history';
 
 export function ReportIncidentScreen({
   onDone,
-  devPreview = false,
   tripId,
   vehicleId,
   locationLat,
   locationLng,
 }: {
   onDone: () => void;
-  devPreview?: boolean;
   tripId?: string;
   vehicleId?: string;
   locationLat?: number;
@@ -60,7 +58,6 @@ export function ReportIncidentScreen({
   const [description, setDescription] = useState('');
   const [evidence, setEvidence] = useState<Evidence[]>([]);
   const [busy, setBusy] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
   const [submittedReports, setSubmittedReports] = useState<SubmittedReport[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
 
@@ -131,11 +128,6 @@ export function ReportIncidentScreen({
   async function submit(): Promise<void> {
     setBusy(true);
     try {
-      if (devPreview) {
-        setSubmitted(true);
-        return;
-      }
-
       const { data: u } = await supabase.auth.getUser();
       const userId = u.user?.id;
       if (!userId) throw new Error('Not signed in');
@@ -235,7 +227,6 @@ export function ReportIncidentScreen({
                   key={c.key}
                   style={[styles.chip, category === c.key && styles.chipActive]}
                   onPress={() => setCategory(c.key)}
-                  disabled={submitted}
                 >
                   <Text style={category === c.key ? styles.chipTextActive : styles.chipText}>{c.label}</Text>
                 </Pressable>
@@ -250,7 +241,6 @@ export function ReportIncidentScreen({
               onChangeText={setDescription}
               multiline
               textAlignVertical="top"
-              editable={!submitted}
               placeholderTextColor={colors.textMuted}
             />
 
@@ -261,7 +251,7 @@ export function ReportIncidentScreen({
                   {evidence.map((ev) => (
                     <View key={ev.id} style={styles.evidenceItem}>
                       <Text style={styles.evidenceName}>{ev.name}</Text>
-                      <Pressable onPress={() => setEvidence((prev) => prev.filter((e) => e.id !== ev.id))} disabled={submitted}>
+                      <Pressable onPress={() => setEvidence((prev) => prev.filter((e) => e.id !== ev.id))}>
                         <Text style={styles.removeButton}>✕</Text>
                       </Pressable>
                     </View>
@@ -270,32 +260,25 @@ export function ReportIncidentScreen({
               </>
             )}
 
-            {!submitted && (
-              <>
-                <Text style={styles.sectionTitle}>Attach evidence (optional)</Text>
-                <View style={styles.attachmentButtons}>
-                  <Pressable style={styles.attachButton} onPress={() => void capturePhoto()} disabled={busy}>
-                    <Text style={styles.attachButtonText}>📷 Camera</Text>
-                  </Pressable>
-                  <Pressable style={styles.attachButton} onPress={() => void attachImage()} disabled={busy}>
-                    <Text style={styles.attachButtonText}>🖼️ Gallery</Text>
-                  </Pressable>
-                </View>
-              </>
-            )}
+            <Text style={styles.sectionTitle}>Attach evidence (optional)</Text>
+            <View style={styles.attachmentButtons}>
+              <Pressable style={styles.attachButton} onPress={() => void capturePhoto()} disabled={busy}>
+                <Text style={styles.attachButtonText}>📷 Camera</Text>
+              </Pressable>
+              <Pressable style={styles.attachButton} onPress={() => void attachImage()} disabled={busy}>
+                <Text style={styles.attachButtonText}>🖼️ Gallery</Text>
+              </Pressable>
+            </View>
 
-            {submitted ? (
-              <Text style={styles.success}>Report saved. It will be submitted when you are back online if needed.</Text>
-            ) : null}
           </ScrollView>
 
           <Pressable
-            style={[styles.button, (busy || submitted || description.trim().length < 5) && styles.disabled]}
+            style={[styles.button, (busy || description.trim().length < 5) && styles.disabled]}
             onPress={() => void submit()}
-            disabled={busy || submitted || description.trim().length < 5}
+            disabled={busy || description.trim().length < 5}
           >
             <Text style={styles.buttonText}>
-              {busy ? 'Submitting…' : submitted ? 'Done' : 'Submit report'}
+              {busy ? 'Submitting…' : 'Submit report'}
             </Text>
           </Pressable>
         </>
