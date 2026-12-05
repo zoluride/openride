@@ -1,3 +1,5 @@
+// Copyright (c) 2026 ZOLU Technologies Ltd. All rights reserved.
+
 import type { Session } from '@supabase/supabase-js';
 import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';

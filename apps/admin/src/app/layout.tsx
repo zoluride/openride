@@ -1,3 +1,5 @@
+// Copyright (c) 2026 ZOLU Technologies Ltd. All rights reserved.
+
 import type { Metadata } from 'next';
 
 import './globals.css';
