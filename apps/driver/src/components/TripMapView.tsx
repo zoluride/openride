@@ -78,7 +78,7 @@ export function TripMapView({
           </View>
 
           <Text style={styles.note}>
-            For turn-by-turn navigation, tap the "Navigate to {distanceToPickupM !== null && distanceToPickupM <= 100 ? 'destination' : 'pickup'}" button below.
+            For turn-by-turn navigation, tap the &quot;Navigate to {distanceToPickupM !== null && distanceToPickupM <= 100 ? 'destination' : 'pickup'}&quot; button below.
           </Text>
         </View>
       </View>

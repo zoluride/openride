@@ -7,7 +7,7 @@ import type { LatLng } from './location';
 export function parseGeographyPoint(wkt: string | null | undefined): LatLng | null {
   if (!wkt || typeof wkt !== 'string') return null;
   // Extract coordinates from WKT: "SRID=4326;POINT(lng lat)"
-  const match = wkt.match(/POINT\(([^\s]+)\s+([^\)]+)\)/);
+  const match = wkt.match(/POINT\(([^\s]+)\s+([^)]+)\)/);
   if (!match || !match[1] || !match[2]) return null;
   const lng = parseFloat(match[1]);
   const lat = parseFloat(match[2]);
