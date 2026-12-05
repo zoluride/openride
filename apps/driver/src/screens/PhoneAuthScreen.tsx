@@ -12,7 +12,7 @@ import {
   RESEND_COOLDOWN_SECONDS,
 } from '../lib/phone-auth';
 
-export function PhoneAuthScreen({ onDevBypass }: { onDevBypass: () => void }) {
+export function PhoneAuthScreen() {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [stage, setStage] = useState<'phone' | 'code'>('phone');
@@ -97,11 +97,6 @@ export function PhoneAuthScreen({ onDevBypass }: { onDevBypass: () => void }) {
       <Text style={styles.subtitle}>
         {stage === 'phone' ? 'Sign in with your driver phone number' : `Code sent to ${phone}`}
       </Text>
-      {__DEV__ ? (
-        <Text style={styles.testMode}>
-          Developer test mode: configured local test numbers use a fixed code; no SMS is sent.
-        </Text>
-      ) : null}
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
@@ -124,11 +119,6 @@ export function PhoneAuthScreen({ onDevBypass }: { onDevBypass: () => void }) {
           <Pressable style={[styles.button, (busy || !normalizedPhone) && styles.disabled]} onPress={() => void onSendOtp()} disabled={busy || !normalizedPhone}>
             {busy ? <Text style={styles.buttonText}>Sending code…</Text> : <Text style={styles.buttonText}>Send code</Text>}
           </Pressable>
-          {__DEV__ ? (
-            <Pressable style={styles.devButton} onPress={onDevBypass}>
-              <Text style={styles.devButtonText}>Dev Bypass Login</Text>
-            </Pressable>
-          ) : null}
         </>
       ) : (
         <>
@@ -163,7 +153,6 @@ const styles = StyleSheet.create({
   brand: { alignItems: 'flex-start', gap: spacing.md, marginBottom: spacing.lg },
   title: { fontSize: typography.size.xxl, fontWeight: '700', color: colors.brandDark },
   subtitle: { fontSize: typography.size.md, color: colors.textMuted, marginBottom: spacing.xl },
-  testMode: { color: colors.brandDark, fontSize: typography.size.xs, fontWeight: '600', marginBottom: spacing.md },
   hint: { color: colors.danger, fontSize: typography.size.xs, marginBottom: spacing.sm },
   error: {
     color: colors.danger,
@@ -192,15 +181,6 @@ const styles = StyleSheet.create({
   buttonText: { color: '#fff', fontWeight: '600', fontSize: typography.size.md },
   disabled: { opacity: 0.5 },
   disabledText: { opacity: 0.55 },
-  devButton: {
-    borderWidth: 1,
-    borderColor: colors.brandDark,
-    padding: spacing.md,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  devButtonText: { color: colors.brandDark, fontWeight: '600', fontSize: typography.size.md },
   link: { color: colors.brandDark, textAlign: 'center', fontSize: typography.size.sm, padding: spacing.xs },
   changeNumber: { marginTop: spacing.sm },
 });

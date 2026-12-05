@@ -13,11 +13,9 @@ interface Props {
   documents: DriverDocument[];
   onBack: () => void;
   onSubmit: (documents: DriverDocument[]) => Promise<void>;
-  onPreviewVerify?: () => Promise<void>;
-  preview?: boolean;
 }
 
-export function DocumentsScreen({ documents, onBack, onSubmit, onPreviewVerify, preview = false }: Props) {
+export function DocumentsScreen({ documents, onBack, onSubmit }: Props) {
   // Track local file uploads for each document
   const [localFiles, setLocalFiles] = useState<Record<string, DocumentFile>>();
   const [busy, setBusy] = useState(false);
@@ -99,21 +97,7 @@ export function DocumentsScreen({ documents, onBack, onSubmit, onPreviewVerify, 
 
       await onSubmit(docsToSubmit);
       setLocalFiles(undefined);
-      setMessage(preview ? 'Renewal submitted and saved in this preview.' : 'Documents submitted for review.');
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function simulatePreviewVerification(): Promise<void> {
-    setBusy(true);
-    setError(null);
-    setMessage(null);
-    try {
-      await onPreviewVerify?.();
-      setMessage('Preview verification simulated locally. No review record was changed.');
+      setMessage('Documents submitted for review.');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -134,7 +118,7 @@ export function DocumentsScreen({ documents, onBack, onSubmit, onPreviewVerify, 
         <Text style={styles.title}>Driver documents</Text>
       </View>
       <Text style={styles.muted}>
-        {preview ? 'Lagos driver compliance records' : 'Upload your documents for admin review.'}
+        Upload your documents for admin review.
       </Text>
 
       <View style={styles.list}>
@@ -230,16 +214,6 @@ export function DocumentsScreen({ documents, onBack, onSubmit, onPreviewVerify, 
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Submit {selectedCount} document{selectedCount > 1 ? 's' : ''}</Text>}
           </Pressable>
         ) : null}
-        {__DEV__ && preview && onPreviewVerify ? (
-          <Pressable
-            accessibilityRole="button"
-            style={[styles.verifyButton, busy && styles.disabled]}
-            disabled={busy}
-            onPress={() => void simulatePreviewVerification()}
-          >
-            <Text style={styles.submitText}>Simulate Verification (Preview Only)</Text>
-          </Pressable>
-        ) : null}
       </View>
     </SafeAreaView>
   );
@@ -278,6 +252,5 @@ const styles = StyleSheet.create({
   success: { color: colors.online, fontSize: typography.size.sm, fontWeight: '600', marginTop: spacing.md },
   actions: { marginTop: spacing.lg, gap: spacing.sm },
   submitButton: { backgroundColor: colors.brandDark, borderRadius: 8, padding: spacing.lg, alignItems: 'center' },
-  verifyButton: { backgroundColor: colors.online, borderRadius: 8, padding: spacing.md, alignItems: 'center' },
   submitText: { color: '#fff', fontSize: typography.size.md, fontWeight: '600' },
 });
